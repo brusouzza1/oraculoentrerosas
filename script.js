@@ -24,12 +24,50 @@ document.querySelectorAll('.choose').forEach(a => {
 
   if (preco === undefined) return;
 
-  a.href = wa(
-    `Olá, Bruna! Gostaria de agendar ${nome} ` +
-    `(R$ ${preco},00). Podemos combinar o atendimento e o pagamento?`
-  );
-  a.target = '_blank';
-  a.rel = 'noopener noreferrer';
+  a.setAttribute('aria-haspopup', 'dialog');
+  a.addEventListener('click', event => {
+    event.preventDefault();
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('aria-labelledby', 'pedidoTitulo');
+    dialog.style.cssText = 'margin:auto;padding:22px;width:min(440px,92vw);box-sizing:border-box;max-height:88dvh;overflow:auto;background:#210d16;color:#fff5ea;border:1px solid #cfa96a;border-radius:20px;box-shadow:0 0 0 100vmax #000a;text-align:left';
+    const count = Number(a.dataset.count);
+    const tema = nome.toLowerCase().startsWith('consulta');
+    dialog.innerHTML = `
+      <form style="display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)">
+        <h2 id="pedidoTitulo" style="font-size:22px;color:#efd298;margin:0"></h2>
+        <label>Seu nome<input required maxlength="80" autocomplete="given-name"></label>
+        ${Array.from({length:count}, (_, i) =>
+          `<label>Pergunta ${i+1}${tema && i ? ' (opcional)' : ''}
+             <textarea rows="2" maxlength="350" ${tema && i ? '' : 'required'}></textarea></label>`
+        ).join('')}
+        <small>Você poderá revisar a mensagem no WhatsApp. Para concluir, toque em Enviar lá.</small>
+        <button class="btn" style="background:#e8c383;color:#290917;padding:14px;border-radius:24px">Continuar no WhatsApp</button>
+        <button type="button" style="color:inherit;background:none;border:0;cursor:pointer;padding:8px">Voltar</button>
+      </form>`;
+    dialog.querySelector('h2').textContent = nome + ' · R$ ' + preco + ',00';
+    const fields = [...dialog.querySelectorAll('input,textarea')];
+    fields.forEach(field => {
+      field.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:10px;margin-top:5px;border-radius:10px;border:1px solid #966678;color:white;background:#130911;font-size:16px';
+      field.oninput = () => field.setCustomValidity('');
+    });
+    dialog.querySelector('[type=button]').onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    dialog.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      for (const field of fields) {
+        if (field.required && !field.value.trim()) {
+          field.setCustomValidity('Preencha este campo.');
+          field.reportValidity();
+          return;
+        }
+      }
+      const [cliente, ...perguntas] = fields.map(field => field.value.trim());
+      const texto = perguntas.filter(Boolean).map((p,i) => (i+1) + '. ' + p).join('\n');
+      window.location.assign(wa(`Olá, Bruna! Meu nome é ${cliente}.\nQuero agendar: ${nome} (R$ ${preco},00).\n\n${texto}\n\nPodemos combinar o atendimento e o pagamento?`));
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+  });
 });
 
 // Recepcionista virtual
